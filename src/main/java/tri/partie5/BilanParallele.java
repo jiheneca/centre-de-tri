@@ -1,7 +1,6 @@
 package tri.partie5;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,14 +17,16 @@ public class BilanParallele {
             throws InterruptedException, ExecutionException {
         ExecutorService equipe = Executors.newFixedThreadPool(nbThreads);
         try {
-            List<Future<Resultat>> resultats = new ArrayList<>();
+            LinkedList<Future<Resultat>> resultats = new LinkedList<>();
             int debut = 0;
             for (int i = 0; i < nbTaches; i++) {
                 int fin = debut + poids.length / nbTaches;
                 if (i < poids.length % nbTaches) {
                     fin++;
                 }
-                resultats.add(equipe.submit(new Tranche(poids, debut, fin)));
+                Tranche tache = new Tranche(poids, debut, fin);
+                Future<Resultat> resultat = equipe.submit(tache);
+                resultats.addLast(resultat);
                 debut = fin;
             }
 

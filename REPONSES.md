@@ -32,9 +32,9 @@ B a lu 0 avant que A écrive 1. Les deux trieurs écrivent donc 1. On a compté 
 
 ### Question 4
 
-Chaque ville a son propre objet Compteur. A prend le verrou du compteur d’Albi et B celui de Lyon. Ils peuvent donc compter en même temps.
+Albi et Lyon ont deux compteurs différents, donc deux verrous différents. Les deux trieurs peuvent compter en même temps.
 
-Si ajouter et get étaient synchronized sur CompteurVilles, les deux trieurs prendraient le verrou du même objet CompteurVilles. B devrait attendre, même pour lire le compteur de Lyon.
+Avec synchronized sur ajouter et get de CompteurVilles, il y aurait un seul verrou pour toutes les villes. Le trieur de Lyon devrait attendre celui d’Albi.
 
 ## Partie 2 – Le tapis roulant
 
@@ -62,9 +62,9 @@ Avec un while, B voit que le tapis est de nouveau vide et ouvert. Il attend enco
 
 ### Question 9
 
-Sans notifyAll() dans fermer(), les trois essais étaient encore bloqués au bout de 3 secondes. Un trieur peut avoir pris le dernier colis et appelé wait() avant la fermeture. Mettre ferme à true ne le réveille pas. Aucun camion ne viendra déposer un autre colis et le main attend le trieur dans join().
+Les trois fois, le programme ne s’est pas terminé dans les 3 secondes. Un trieur peut appeler wait() quand le tapis est vide et encore ouvert. Le main ferme le tapis, mais personne ne réveille le trieur. Le main attend alors sa fin dans join().
 
-Si le tapis ferme avant que les trieurs se remettent en attente, le programme peut finir. Avec notifyAll() rétabli, les 6 000 colis ont été triés et le programme s’est terminé.
+Si aucun trieur n’attend à la fermeture, le programme peut finir. Avec notifyAll(), les trieurs se réveillent et le programme se termine.
 
 ### Question 10
 
@@ -161,14 +161,14 @@ Le trieur calcule 420 + 120 = 540 centimes. Il a pris la nouvelle base et l’an
 ### Question 19
 
 ```text
-sans verrou         :  1105 lectures par seconde,   493 prix faux,  204 changements de grille
-synchronized        :   491 lectures par seconde,     0 prix faux,   78 changements de grille
-lecture / écriture  :   909 lectures par seconde,     0 prix faux,  142 changements de grille
+sans verrou         :  1131 lectures par seconde,   464 prix faux,  199 changements de grille
+synchronized        :   474 lectures par seconde,     0 prix faux,   93 changements de grille
+lecture / écriture  :   880 lectures par seconde,     0 prix faux,  140 changements de grille
 ```
 
-Avec synchronized, un seul trieur lit à la fois. Même pendant sleep(1), il garde le verrou. Avec le verrou de lecture, les deux trieurs lisent en même temps. On passe de 491 à 909 lectures par seconde.
+Avec synchronized, un seul trieur peut lire la grille à la fois. Avec le verrou de lecture, les deux trieurs peuvent lire ensemble. On passe de 474 à 880 lectures par seconde.
 
-Le directeur doit écrire seul dans les deux cas. Avec synchronized, un trieur peut reprendre le verrou avant lui. Avec le verrou de lecture / écriture, les lectures en cours peuvent finir ensemble et le directeur peut alors écrire. Ici, il a fait 142 changements au lieu de 78. Ces nombres dépendent de l’ordre de passage des threads. Les deux grilles protégées donnent 0 prix faux.
+Dans les deux cas, le directeur écrit seul. Avec synchronized, un trieur peut reprendre le verrou avant le directeur. Avec le verrou de lecture / écriture, le directeur attend la fin des lectures en cours. Ici, il a pu changer la grille 140 fois au lieu de 93. Les deux grilles protégées donnent 0 prix faux.
 
 ## Partie 5 – Le bilan de la journée
 
@@ -179,36 +179,36 @@ Le directeur doit écrire seul dans les deux cas. Avec synchronized, un trieur p
 Cœurs disponibles : 16
 
 28000000 colis : 160337132 kg, 4691406 colis lourds, le plus lourd fait 30099 g
-Sans executor :    54.194 ms
- 1 thread     :    53.500 ms (1.01 fois plus rapide)
- 2 threads    :    28.337 ms (1.91 fois plus rapide)
- 4 threads    :    15.581 ms (3.48 fois plus rapide)
- 8 threads    :    11.195 ms (4.84 fois plus rapide)
-16 threads    :     8.505 ms (6.37 fois plus rapide)
+Sans executor :    58.132 ms
+ 1 thread     :    58.123 ms (1.00 fois plus rapide)
+ 2 threads    :    30.957 ms (1.88 fois plus rapide)
+ 4 threads    :    20.490 ms (2.84 fois plus rapide)
+ 8 threads    :    12.067 ms (4.82 fois plus rapide)
+16 threads    :     9.073 ms (6.41 fois plus rapide)
 
 1000 colis : 5444 kg, 151 colis lourds, le plus lourd fait 30083 g
 Sans executor :     0.001 ms
- 1 thread     :     0.200 ms (0.00 fois plus rapide)
- 2 threads    :     0.243 ms (0.00 fois plus rapide)
- 4 threads    :     0.390 ms (0.00 fois plus rapide)
- 8 threads    :     0.649 ms (0.00 fois plus rapide)
-16 threads    :     1.239 ms (0.00 fois plus rapide)
+ 1 thread     :     0.252 ms (0.00 fois plus rapide)
+ 2 threads    :     0.303 ms (0.00 fois plus rapide)
+ 4 threads    :     0.463 ms (0.00 fois plus rapide)
+ 8 threads    :     0.820 ms (0.00 fois plus rapide)
+16 threads    :     1.447 ms (0.00 fois plus rapide)
 ```
 
-L’ordinateur a 8 cœurs physiques et 16 processeurs logiques. Java affiche donc 16.
+L’ordinateur a 8 cœurs physiques. Java voit 16 processeurs logiques.
 
-Pour 28 millions de colis, les threads calculent chacun le bilan d’une tranche. Ils travaillent en même temps. On passe de 53,500 ms avec un thread à 15,581 ms avec quatre. De 8 à 16 threads, on gagne encore 2,690 ms. On n’a donc pas atteint un plateau complet dans cet essai.
+Les threads traitent plusieurs tranches en même temps. Pour 28 millions de colis, on passe de 58,123 ms avec un thread à 30,957 ms avec deux. De 8 à 16 threads, on gagne encore environ 3 ms.
 
-Quand les cœurs sont occupés, ajouter des threads ne donne pas de cœur en plus. Les threads se partagent aussi l’accès à la mémoire. Le gain finit par disparaître.
+Quand tous les cœurs sont occupés, les threads doivent se partager le temps du processeur. Ajouter des threads finit donc par ne plus faire gagner de temps.
 
 ### Question 22
 
-Pour 1 000 colis, le calcul seul dure 0,001 ms. Créer les threads, distribuer les tranches et réunir les résultats prend plus de temps que le calcul. Avec quatre threads, il faut ici 0,390 ms.
+Le calcul des 1 000 colis prend seulement 0,001 ms. Créer les threads et leur donner le travail prend plus de temps que le calcul. Avec quatre threads, il faut 0,463 ms.
 
 ### Question 23
 
-Le main donne la première tranche à l’équipe puis attend son résultat dans get(). Il donne la deuxième seulement quand la première est finie. Trois threads restent donc inutilisés. Il faut d’abord soumettre toutes les tranches, puis attendre les résultats dans une autre boucle.
+Le premier get() attend la fin de la première tâche. Le main donne alors la deuxième tâche à l’équipe. Les tâches se font donc l’une après l’autre, même avec quatre threads.
 
 ### Question 24
 
-Le tableau est rempli avant le calcul et personne ne le modifie. Chaque tâche lit sa tranche et a ses propres variables total, lourds et max. Seul le main réunit les résultats. Il n’y a donc aucune écriture partagée à protéger.
+Les tâches lisent le même tableau, mais aucune ne le modifie. Chaque tâche a ses propres variables total, lourds et max. Elles peuvent donc travailler en même temps sans verrou.

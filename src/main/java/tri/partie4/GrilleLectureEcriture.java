@@ -1,10 +1,13 @@
 package tri.partie4;
 
+import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /** La grille protégée par un verrou lecture / écriture (question 18). */
 public class GrilleLectureEcriture implements Grille {
     private final ReentrantReadWriteLock verrou = new ReentrantReadWriteLock();
+    private final Lock verrouEnLecture = verrou.readLock();
+    private final Lock verrouEnEcriture = verrou.writeLock();
     private int base;
     private int parKilo;
 
@@ -15,26 +18,26 @@ public class GrilleLectureEcriture implements Grille {
 
     @Override
     public int prix(int poids) throws InterruptedException {
-        verrou.readLock().lock();
+        verrouEnLecture.lock();
         try {
             int b = base;
             Thread.sleep(1);
             int k = parKilo;
             return b + k * Grille.kilos(poids);
         } finally {
-            verrou.readLock().unlock();
+            verrouEnLecture.unlock();
         }
     }
 
     @Override
     public void changer(int nouvelleBase, int nouveauParKilo) throws InterruptedException {
-        verrou.writeLock().lock();
+        verrouEnEcriture.lock();
         try {
             Thread.sleep(3);
             base = nouvelleBase;
             parKilo = nouveauParKilo;
         } finally {
-            verrou.writeLock().unlock();
+            verrouEnEcriture.unlock();
         }
     }
 }
