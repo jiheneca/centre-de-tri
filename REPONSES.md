@@ -1,11 +1,9 @@
 # TP noté : le centre de tri – réponses
 
-Nom et prénom :
+Nom et prénom : Cachia Jihene 
+ 
 
 Numéro d'étudiant : 253394409EK
-
-> Corrigé d'étude produit avec une IA. Le champ Java de type long ne prend que des chiffres.
-> Les mesures utilisent 253394409, sous réserve de confirmation pour le suffixe EK.
 
 ## Partie 1 – Compter les colis
 
@@ -19,22 +17,17 @@ Numéro d'étudiant : 253394409EK
 
 ### Question 2
 
-Au départ, le compteur d’Albi vaut 0.
+Les deux trieurs prennent chacun un colis pour Albi. Au départ, le compteur vaut 0.
 
-| Temps ↓ | Trieur A | Trieur B | Compteur d’Albi |
-|---|---|---|---|
-| 1 | lit 0 | | 0 |
-| 2 | | lit 0 | 0 |
-| 3 | écrit 0 + 1 | | 1 |
-| 4 | | écrit 0 + 1 | 1 |
+![A et B lisent tous les deux 0 avant que chacun écrive 1.](reponses/albi.svg)
 
-B a lu 0 avant que A écrive 1. Les deux trieurs écrivent donc 1. On a compté un seul colis au lieu de deux.
+Quand B écrit 1, le compteur vaut déjà 1. On a donc deux colis pour Albi, mais un seul dans le compteur.
 
 ### Question 4
 
-Albi et Lyon ont deux compteurs différents, donc deux verrous différents. Les deux trieurs peuvent compter en même temps.
+Le trieur qui compte pour Albi prend le verrou du compteur d’Albi. Celui qui compte pour Lyon prend un autre verrou. Aucun des deux n’a à attendre l’autre.
 
-Avec synchronized sur ajouter et get de CompteurVilles, il y aurait un seul verrou pour toutes les villes. Le trieur de Lyon devrait attendre celui d’Albi.
+Si on met `synchronized` sur ajouter et get de `CompteurVilles`, les deux trieurs prennent le verrou du même objet. Il faut alors attendre même pour lire le nombre de colis de Lyon pendant qu’on ajoute un colis pour Albi.
 
 ## Partie 2 – Le tapis roulant
 
@@ -47,36 +40,37 @@ Avec synchronized sur ajouter et get de CompteurVilles, il y aurait un seul verr
 3. Après fermer() : état du trieur : TERMINATED, trieur : 8 colis, 8 kg
 ```
 
-1. Le camion est **En attente** (WAITING). Les 7 places sont prises. Il appelle wait() pour déposer son huitième colis.
-2. Le camion est **Terminé** (TERMINATED). Il a déposé son dernier colis et a fini son run(). Le trieur est **En attente** (WAITING). Il a pris les 8 colis et le tapis est encore ouvert.
-3. Le trieur est **Terminé** (TERMINATED). fermer() le réveille. Le tapis est fermé et vide, donc prendre() renvoie null et le trieur sort de run().
+1. **Camion en attente (WAITING).** Il reste un colis dans le camion et les 7 places sont prises. Le camion appelle `wait()`.
+2. **Camion terminé (TERMINATED), trieur en attente (WAITING).** Dès que le trieur libère une place, le camion peut déposer son dernier colis et finir son run(). Le trieur, lui, a pris les 8 colis. Comme le tapis est encore ouvert, il en attend un autre.
+3. **Trieur terminé (TERMINATED).** L’appel à `fermer()` le réveille. Le tapis est vide et fermé, donc `prendre()` renvoie null et le trieur s’arrête.
 
 ### Question 8
 
-1. Le tapis est vide et ouvert. A et B appellent wait().
-2. Un camion dépose un seul colis et appelle notifyAll().
-3. A reprend le verrou en premier et prend le colis.
-4. B reprend le verrou. Avec un if, il continue après wait() et appelle removeFirst() sur la liste vide. Il y a une NoSuchElementException.
+Le camion dépose un seul colis, mais `notifyAll()` réveille les deux trieurs qui attendaient sur le tapis vide.
 
-Avec un while, B voit que le tapis est de nouveau vide et ouvert. Il attend encore.
+A reprend le verrou le premier et prend le colis. Quand B reprend le verrou, le tapis est déjà vide. Avec un `if`, B continue juste après `wait()` et essaie d’enlever le premier colis. Comme il n’y en a plus, `removeFirst()` lance une `NoSuchElementException`.
+
+Avec un `while`, B vérifie à nouveau si le tapis est vide et ouvert. Ici, il se remet à attendre.
 
 ### Question 9
 
-Les trois fois, le programme ne s’est pas terminé dans les 3 secondes. Un trieur peut appeler wait() quand le tapis est vide et encore ouvert. Le main ferme le tapis, mais personne ne réveille le trieur. Le main attend alors sa fin dans join().
+Sans `notifyAll()`, aucun des trois essais ne s’est terminé en 3 secondes.
 
-Si aucun trieur n’attend à la fermeture, le programme peut finir. Avec notifyAll(), les trieurs se réveillent et le programme se termine.
+Il suffit qu’un trieur se remette en attente juste après le dernier colis. Le main ferme le tapis, puis attend la fin du trieur dans `join()`. Or le trieur est encore dans `wait()` et il n’y a plus de camion pour le réveiller.
+
+Si le main ferme le tapis avant que les trieurs se remettent en attente, le programme peut finir. Avec `notifyAll()` rétabli, les 6 000 colis ont été triés et le programme s’est terminé.
 
 ### Question 10
 
-Si le main ferme le tapis trop tôt, les camions qui ont encore des colis appellent deposer() sur un tapis fermé. Ils ont une IllegalStateException et il manque des colis.
+Si on ferme le tapis dès le démarrage des camions, un camion peut encore avoir des colis à déposer. Au prochain appel à `deposer()`, il reçoit une `IllegalStateException`. Ces colis ne seront pas triés.
 
-Si le main attend les trieurs avant de fermer, les trieurs attendent un colis sur le tapis vide et ouvert. Le main reste dans join() et ne peut plus appeler fermer().
+Si on fait d’abord les `join()` des trieurs, le main attend la fin des trieurs et les trieurs attendent la fermeture du tapis. Le main reste dans `join()` et ne peut plus appeler `fermer()`.
 
 ## Partie 3 – Les chariots et les quais
 
 ### Question 11
 
-Le compteur reste à 17 déplacements. Les chariots ne terminent pas. Voici le début de l’affichage et l’extrait de jstack 11604 obtenu après avoir repéré Partie3 avec jps.
+Dès la première seconde, les chariots ont déplacé 17 palettes. Ensuite, le compteur reste à 17.
 
 ```text
 t = 1 s : 17 palettes déplacées (+17)
@@ -85,6 +79,7 @@ t = 3 s : 17 palettes déplacées (+0)
 t = 4 s : 17 palettes déplacées (+0)
 ```
 
+La commande `jps` donne 11604 pour Partie3. On retrouve les chariots dans la sortie de `jstack` 11604.
 
 ```text
 Found one Java-level deadlock:
@@ -102,23 +97,17 @@ Found one Java-level deadlock:
 Found 1 deadlock.
 ```
 
-On repère les quais par la fin de l’adresse de leur verrou dans jstack. Le vidage ne donne pas leur numéro.
+Le chariot 1 attend le quai du chariot 2 et le chariot 2 attend celui du chariot 1. C’est un **interblocage**.
 
-```text
-chariot-1  ── attend ──► quai …9c20
-    ▲                        │
- réservé par             réservé par
-    │                        ▼
-quai …9d10 ◄── attend ── chariot-2
-```
+![Le chariot 1 a réservé le quai …9d10 et attend le quai …9c20. Le chariot 2 fait l’inverse.](reponses/quais.svg)
 
-C’est un **interblocage**. Chacun garde son quai de départ et attend que l’autre libère le sien. Les chariots 0 et 3 attendent aussi le verrou …9d10.
+Les quatre derniers caractères identifient les verrous dans `jstack`. Les chariots 0 et 3 attendent aussi le quai …9d10. Ils ne font pas partie du cycle.
 
 ### Question 15
 
-Le chariot a réservé le départ. Le main l’interrompt pendant le premier sleep(2). L’exception le fait sortir de deplacer avant la fin de la méthode. Sans finally, le quai de départ resterait réservé.
+Par exemple, le chariot vient de réserver le quai de départ et le main l’interrompt pendant le premier `sleep(2)`. Le sleep lance une `InterruptedException`. Si on avait mis `liberer()` à la fin de la méthode, le chariot serait parti sans rendre le quai. Le bloc `finally` s’exécute même dans ce cas.
 
-Si l’interruption arrive pendant le trajet, le chariot remet la palette au départ. Les deux blocs finally libèrent ensuite l’arrivée puis le départ.
+Si le chariot a déjà pris la palette, il la remet sur le quai de départ avant de libérer les deux quais.
 
 ### Question 16
 
@@ -135,9 +124,9 @@ chariot-2 : 402 déplacements, 43 reculs
 chariot-3 : 422 déplacements, 39 reculs
 ```
 
-Les quatre chariots ont déplacé des palettes. On retrouve bien les 25 palettes du départ.
+Ici, même le chariot 1, qui a fait le moins de déplacements, en a fait 391. Il pourrait pourtant arriver qu’un autre chariot prenne toujours le quai avant lui. Les autres avanceraient et lui ne déplacerait aucune palette. C’est une **famine**.
 
-Un chariot pourrait toujours trouver un quai occupé pendant que les autres avancent. C’est une **famine**. Après un échec, les chariots attendent entre 0 et 9 ms au hasard. Ils ont ainsi moins de chances de refaire leurs essais au même moment. Cela ne garantit pas que chacun réussira.
+Après un recul, chaque chariot attend entre 0 et 9 ms au hasard. Ainsi, deux chariots qui se sont gênés risquent moins de recommencer au même instant.
 
 ## Partie 4 – La grille des tarifs
 
@@ -147,16 +136,11 @@ Un chariot pourrait toujours trouver un quai occupé pendant que les autres avan
 sans verrou         :   828 lectures par seconde,   343 prix faux,  175 changements de grille
 ```
 
-Pour un colis de 1 kg, le directeur passe de la grille (350, 120) à la grille (420, 95).
+Prenons un colis de 1 kg. Avec la première grille, il coûte 350 + 120 = 470 centimes. Avec la suivante, il coûte 420 + 95 = 515 centimes.
 
-| Temps ↓ | Directeur | Trieur |
-|---|---|---|
-| 1 | écrit 420 dans base, puis dort 3 ms | |
-| 2 | dort | lit 420, puis dort 1 ms |
-| 3 | dort encore | lit 120 dans parKilo |
-| 4 | écrit 95 dans parKilo | |
+![Pendant les 3 ms d’écriture, le trieur lit la nouvelle base de 420 et l’ancien tarif de 120.](reponses/tarifs.svg)
 
-Le trieur calcule 420 + 120 = 540 centimes. Il a pris la nouvelle base et l’ancien prix par kilo. Pour 1 kg, les quatre grilles donnent 470, 515, 430 et 580 centimes. Aucune ne donne 540.
+Le trieur a le temps de lire les deux valeurs pendant les 3 ms où le directeur dort. Il trouve 420 + 120 = 540 centimes. Aucune des quatre grilles ne donne ce prix pour 1 kg.
 
 ### Question 19
 
@@ -166,9 +150,9 @@ synchronized        :   474 lectures par seconde,     0 prix faux,   93 changeme
 lecture / écriture  :   880 lectures par seconde,     0 prix faux,  140 changements de grille
 ```
 
-Avec synchronized, un seul trieur peut lire la grille à la fois. Avec le verrou de lecture, les deux trieurs peuvent lire ensemble. On passe de 474 à 880 lectures par seconde.
+Les deux grilles protégées donnent 0 prix faux. Avec `synchronized`, même pendant son `sleep(1)`, le trieur garde le verrou. L’autre trieur attend son tour. Avec le verrou de lecture, les deux peuvent lire ensemble. On passe ainsi de 474 à 880 lectures par seconde.
 
-Dans les deux cas, le directeur écrit seul. Avec synchronized, un trieur peut reprendre le verrou avant le directeur. Avec le verrou de lecture / écriture, le directeur attend la fin des lectures en cours. Ici, il a pu changer la grille 140 fois au lieu de 93. Les deux grilles protégées donnent 0 prix faux.
+Le directeur a changé la grille 140 fois avec le verrou de lecture / écriture, contre 93 avec `synchronized`. Dans les deux cas, il doit écrire seul. Avec `synchronized`, les trieurs peuvent se passer le verrou plusieurs fois avant que le directeur l’obtienne. Le nombre de changements dépend donc aussi de l’ordre de passage des threads.
 
 ## Partie 5 – Le bilan de la journée
 
@@ -195,20 +179,20 @@ Sans executor :     0.001 ms
 16 threads    :     1.447 ms (0.00 fois plus rapide)
 ```
 
-L’ordinateur a 8 cœurs physiques. Java voit 16 processeurs logiques.
+L’ordinateur a 8 cœurs physiques et 16 processeurs logiques. C’est ce dernier nombre qu’affiche Java.
 
-Les threads traitent plusieurs tranches en même temps. Pour 28 millions de colis, on passe de 58,123 ms avec un thread à 30,957 ms avec deux. De 8 à 16 threads, on gagne encore environ 3 ms.
+Pour les 28 millions de colis, deux threads mettent environ 31 ms au lieu de 58 ms. Chacun peut faire sa part du calcul en même temps que l’autre.
 
-Quand tous les cœurs sont occupés, les threads doivent se partager le temps du processeur. Ajouter des threads finit donc par ne plus faire gagner de temps.
+Ici, on gagne encore 3 ms en passant de 8 à 16 threads. Le gain diminue. Une fois tous les cœurs occupés, les threads supplémentaires doivent partager le temps du processeur avec les autres.
 
 ### Question 22
 
-Le calcul des 1 000 colis prend seulement 0,001 ms. Créer les threads et leur donner le travail prend plus de temps que le calcul. Avec quatre threads, il faut 0,463 ms.
+Pour 1 000 colis, le calcul seul prend 0,001 ms. Avec quatre threads, il faut 0,463 ms. On passe plus de temps à créer les threads, à leur donner les tranches et à récupérer les résultats qu’à faire le calcul.
 
 ### Question 23
 
-Le premier get() attend la fin de la première tâche. Le main donne alors la deuxième tâche à l’équipe. Les tâches se font donc l’une après l’autre, même avec quatre threads.
+Quand le main appelle le premier `get()`, il n’a encore donné qu’une tranche à l’équipe. Un thread travaille et les trois autres n’ont rien à faire. La deuxième tranche n’arrive que lorsque la première est finie, et ainsi de suite.
 
 ### Question 24
 
-Les tâches lisent le même tableau, mais aucune ne le modifie. Chaque tâche a ses propres variables total, lourds et max. Elles peuvent donc travailler en même temps sans verrou.
+Le tableau poids est déjà rempli et personne ne le modifie. Ce que chaque tâche modifie, ce sont ses propres variables total, lourds et max. Il n’y a donc rien à verrouiller.
