@@ -23,7 +23,10 @@ public class Chariot extends Thread {
                 Quai arrivee = quais[hasard.nextInt(quais.length)];
                 if (depart != arrivee) {
                     Thread.sleep(hasard.nextInt(20));   // le chariot roule jusqu'au quai de départ
-                    deplacer(depart, arrivee);
+                    if (!deplacer(depart, arrivee)) {
+                        reculs++;
+                        Thread.sleep(hasard.nextInt(10));
+                    }
                 }
             }
         } catch (InterruptedException e) {
@@ -32,21 +35,41 @@ public class Chariot extends Thread {
     }
 
     /** Déplace une palette du quai de départ vers le quai d'arrivée. */
-    private void deplacer(Quai depart, Quai arrivee) throws InterruptedException {
-        depart.reserver();
-        Thread.sleep(2);              // le chariot se place devant le quai de départ
-        arrivee.reserver();
-        if (depart.getPalettes() > 0) {
-            depart.retirerPalette();
-            Thread.sleep(2);          // le chariot roule jusqu'au quai d'arrivée
-            arrivee.ajouterPalette();
-            deplacements++;
+    private boolean deplacer(Quai depart, Quai arrivee) throws InterruptedException {
+        if (!depart.essayerDeReserver(20)) {
+            return false;
         }
-        arrivee.liberer();
-        depart.liberer();
+        try {
+            Thread.sleep(2);
+            if (!arrivee.essayerDeReserver(20)) {
+                return false;
+            }
+            try {
+                if (depart.getPalettes() > 0) {
+                    depart.retirerPalette();
+                    try {
+                        Thread.sleep(2);
+                    } catch (InterruptedException e) {
+                        depart.ajouterPalette();   // remettre la palette avant de partir
+                        throw e;
+                    }
+                    arrivee.ajouterPalette();
+                    compterDeplacement();
+                }
+                return true;
+            } finally {
+                arrivee.liberer();
+            }
+        } finally {
+            depart.liberer();
+        }
     }
 
-    public int getDeplacements() {
+    private synchronized void compterDeplacement() {
+        deplacements++;
+    }
+
+    public synchronized int getDeplacements() {
         return deplacements;
     }
 
